@@ -201,14 +201,8 @@ app.post("/send-mail", (req, res) => {
 
           <br/>
           <p>Best regards,</p>
-          <b>Vishwa Vishwani Team</b>
+          <b>Vishwa Vishwani Institute of Systems and Management</b>
 
-          <br/><br/>
-          <img
-            src="https://www.vishwavishwani.ac.in/pgdm/images/vvism-logo.webp"
-            width="180"
-            alt="Vishwa Vishwani Logo"
-          />
         `
       };
 
@@ -258,11 +252,6 @@ app.post("/send-mail", (req, res) => {
             <b>Vishwa Vishwani Institute of Systems and Management</b>
           </p>
 
-          <img
-            src="https://www.vishwavishwani.ac.in/pgdm/images/vvism-logo.webp"
-            width="160"
-            alt="Vishwa Vishwani Logo"
-          />
         `
       };
 
