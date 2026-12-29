@@ -259,7 +259,6 @@ app.post("/create-order", async (req, res) => {
 app.post("/send-mail", (req, res) => {
   upload.single("file")(req, res, async (uploadError) => {
     let currentStage = "Request received";
-
     try {
       if (uploadError) {
         console.error("MULTER ERROR:", uploadError);
@@ -373,6 +372,8 @@ app.post("/send-mail", (req, res) => {
 
       console.log("Uploading certificate to Cloudinary...");
 
+      currentStage = "Cloudinary upload";
+      console.log("Starting Cloudinary upload...");
       const cloudinaryResult = await new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
           {
@@ -391,6 +392,17 @@ app.post("/send-mail", (req, res) => {
       const fileUrl = cloudinaryResult.secure_url;
 
       console.log("Cloudinary upload successful:", fileUrl);
+      currentStage = "Admin email sending";
+
+      // Prevent HTML injection in email content
+      const escapeHtml = (value) =>
+        String(value ?? "").replace(/[&<>\"']/g, (char) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "\"": "&quot;",
+          "'": "&#39;"
+        })[char]);
 
       const s = {
         studentName: escapeHtml(studentName),
@@ -405,7 +417,7 @@ app.post("/send-mail", (req, res) => {
         orderId: escapeHtml(razorpay_order_id),
         fileUrl: escapeHtml(fileUrl),
       };
-
+      currentStage = "Applicant email sending";
       // Admin email
       currentStage = "Admin email sending";
 
@@ -449,7 +461,6 @@ app.post("/send-mail", (req, res) => {
       await transporter.sendMail(adminMailOptions);
 
       console.log("Admin email sent successfully");
-
       // Applicant confirmation email
       currentStage = "Applicant email sending";
 
@@ -515,7 +526,7 @@ app.post("/send-mail", (req, res) => {
         responseCode: error.responseCode,
         stack: error.stack,
       });
-
+    
       return res.status(500).json({
         success: false,
         stage: currentStage,
@@ -686,5 +697,4 @@ if (process.env.NODE_ENV !== "production") {
     console.log(`Server running on port ${process.env.PORT || 5000}`);
   });
 }
-
 export default app;
