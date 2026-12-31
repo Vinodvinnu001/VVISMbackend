@@ -17,7 +17,7 @@ app.use(cors());
 app.use(express.json());
 
 // Fixed certificate verification fee: ₹1,500 = 150000 paise.
-const CERTIFICATE_AMOUNT = 100;
+const CERTIFICATE_AMOUNT = 150000;
 const CERTIFICATE_CURRENCY = "INR";
 
 const razorpay =
@@ -222,7 +222,7 @@ app.post("/create-order", async (req, res) => {
       receipt,
       notes: {
         purpose: "Student Certificate Verification",
-        fee_rupees: "1",
+        fee_rupees: "1500",
       },
     });
 
