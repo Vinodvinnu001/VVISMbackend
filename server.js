@@ -420,6 +420,7 @@ app.post("/send-mail", (req, res) => {
         file_url: fileUrl,
         amount: payment.amount
       });
+
       // Admin email
       currentStage = "Admin email sending";
 
@@ -469,6 +470,7 @@ app.post("/send-mail", (req, res) => {
         status: "sent",
         payment_id: razorpay_payment_id
       });
+
       // Applicant confirmation email
       currentStage = "Applicant email sending";
 
