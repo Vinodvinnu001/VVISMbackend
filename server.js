@@ -9,7 +9,7 @@ import streamifier from "streamifier";
 import jwt from "jsonwebtoken";
 import Razorpay from "razorpay";
 import crypto from "crypto";
-import db from "./database.js";
+import dbRequest from "./database.js";
 
 dotenv.config();
 const app = express();
@@ -258,7 +258,8 @@ app.post("/create-order", async (req, res) => {
 // Submit certificate after payment verification
 app.post("/send-mail", (req, res) => {
   upload.single("file")(req, res, async (uploadError) => {
-    let currentStage = "Request received";
+  let currentStage = "Request received";
+
     try {
       if (uploadError) {
         console.error("MULTER ERROR:", uploadError);
@@ -369,11 +370,8 @@ app.post("/send-mail", (req, res) => {
 
       // Upload certificate to Cloudinary
       currentStage = "Cloudinary upload";
-
       console.log("Uploading certificate to Cloudinary...");
 
-      currentStage = "Cloudinary upload";
-      console.log("Starting Cloudinary upload...");
       const cloudinaryResult = await new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
           {
@@ -390,19 +388,7 @@ app.post("/send-mail", (req, res) => {
       });
 
       const fileUrl = cloudinaryResult.secure_url;
-
       console.log("Cloudinary upload successful:", fileUrl);
-      currentStage = "Admin email sending";
-
-      // Prevent HTML injection in email content
-      const escapeHtml = (value) =>
-        String(value ?? "").replace(/[&<>\"']/g, (char) => ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          "\"": "&quot;",
-          "'": "&#39;"
-        })[char]);
 
       const s = {
         studentName: escapeHtml(studentName),
@@ -417,7 +403,24 @@ app.post("/send-mail", (req, res) => {
         orderId: escapeHtml(razorpay_order_id),
         fileUrl: escapeHtml(fileUrl),
       };
-      currentStage = "Applicant email sending";
+
+      currentStage = "Saving certificate request";
+
+      await dbRequest("save", {
+        payment_id: razorpay_payment_id,
+        order_id: razorpay_order_id,
+        student_name: safeString(studentName),
+        reg_number: safeString(regNumber),
+        course: safeString(course),
+        batch: safeString(batch),
+        applicant_name: safeString(applicantName),
+        email: safeString(email),
+        phone: safeString(phone),
+        message: safeString(message),
+        file_url: fileUrl,
+        amount: payment.amount
+      });
+
       // Admin email
       currentStage = "Admin email sending";
 
@@ -461,6 +464,13 @@ app.post("/send-mail", (req, res) => {
       await transporter.sendMail(adminMailOptions);
 
       console.log("Admin email sent successfully");
+
+      await dbRequest("update-email", {
+        type: "admin",
+        status: "sent",
+        payment_id: razorpay_payment_id
+      });
+
       // Applicant confirmation email
       currentStage = "Applicant email sending";
 
@@ -507,6 +517,12 @@ app.post("/send-mail", (req, res) => {
 
       console.log("Applicant email sent successfully:", email);
 
+      await dbRequest("update-email", {
+        type: "applicant",
+        status: "sent",
+        payment_id: razorpay_payment_id
+      });
+
       return res.status(200).json({
         success: true,
         message: "Certificate verification request submitted successfully.",
@@ -526,7 +542,7 @@ app.post("/send-mail", (req, res) => {
         responseCode: error.responseCode,
         stack: error.stack,
       });
-    
+
       return res.status(500).json({
         success: false,
         stage: currentStage,
@@ -546,9 +562,11 @@ app.post("/retry-certificate-emails/:paymentId", async (req, res) => {
   try {
     const paymentId = safeString(req.params.paymentId);
 
-    const record = db.prepare(
-      "SELECT * FROM certificate_requests WHERE payment_id = ?"
-    ).get(paymentId);
+    const result = await dbRequest("get", {
+      payment_id: paymentId
+    });
+
+    const record = result.record;
 
     if (!record) {
       return res.status(404).json({
@@ -697,4 +715,5 @@ if (process.env.NODE_ENV !== "production") {
     console.log(`Server running on port ${process.env.PORT || 5000}`);
   });
 }
+
 export default app;

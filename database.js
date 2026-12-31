@@ -1,28 +1,31 @@
 
-import Database from "better-sqlite3";
+const API_URL = process.env.DB_API_URL;
+const API_SECRET = process.env.DB_API_SECRET;
 
-const db = new Database("certificate_requests.db");
+export async function dbRequest(action, data = {}) {
+  if (!API_URL || !API_SECRET) {
+    throw new Error("Database API configuration is missing.");
+  }
 
-db.pragma("journal_mode = WAL");
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${API_SECRET}`
+    },
+    body: JSON.stringify({
+      action,
+      ...data
+    })
+  });
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS certificate_requests (
-    payment_id TEXT PRIMARY KEY,
-    order_id TEXT NOT NULL,
-    student_name TEXT NOT NULL,
-    reg_number TEXT NOT NULL,
-    course TEXT NOT NULL,
-    batch TEXT NOT NULL,
-    applicant_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    message TEXT NOT NULL,
-    file_url TEXT NOT NULL,
-    amount INTEGER NOT NULL,
-    admin_email_status TEXT DEFAULT 'pending',
-    applicant_email_status TEXT DEFAULT 'pending',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )
-`);
+  const result = await response.json();
 
-export default db;
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Database API request failed.");
+  }
+
+  return result;
+}
+
+export default dbRequest;
